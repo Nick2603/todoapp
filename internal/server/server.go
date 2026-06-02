@@ -79,10 +79,17 @@ func NewServer(pool *pgxpool.Pool, addr string, logger *slog.Logger) *Server {
 	}
 
 	// --- Middleware chain ---
+	// ConcurrencyLimit returns both a middleware and the shared atomic counter.
+	// The counter is passed to Logging so each log line records how many requests
+	// were in-flight at the moment the response was sent.
+	concLimit, activeCounter := middleware.ConcurrencyLimit(200)
+
 	chain := middleware.Chain(
 		middleware.Recover(logger),
+		concLimit,
 		middleware.RequestID(),
-		middleware.Logging(logger),
+		middleware.Logging(logger, activeCounter),
+		middleware.MaxBodySize(1<<20), // 1 MiB body limit
 	)
 
 	// --- CORS ---

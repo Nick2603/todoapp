@@ -2,7 +2,6 @@ package transport
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"strconv"
 
@@ -34,8 +33,7 @@ type patchTaskRequest struct {
 
 func (h *TaskHandler) CreateTask(w http.ResponseWriter, r *http.Request) {
 	var req model.CreateTaskRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		transport.WriteError(w, http.StatusBadRequest, "invalid request body")
+	if !transport.ReadJSON(w, r, &req) {
 		return
 	}
 
@@ -108,8 +106,7 @@ func (h *TaskHandler) PatchTask(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 
 	var req patchTaskRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		transport.WriteError(w, http.StatusBadRequest, "invalid request body")
+	if !transport.ReadJSON(w, r, &req) {
 		return
 	}
 
