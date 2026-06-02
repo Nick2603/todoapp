@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	_ "net/http/pprof" // registers /debug/pprof/* handlers on http.DefaultServeMux
 	"os"
 	"os/signal"
 	"syscall"
@@ -71,6 +72,10 @@ func NewServer(pool *pgxpool.Pool, addr string, logger *slog.Logger) *Server {
 
 	// Statistics
 	mux.HandleFunc("GET /api/v1/statistics", statsHandler.GetStatistics)
+
+	// Profiling (pprof) — forward the entire /debug/pprof/ subtree to DefaultServeMux
+	// where net/http/pprof registered its handlers via its init().
+	mux.Handle("/debug/pprof/", http.DefaultServeMux)
 
 	// Serve frontend static files
 	frontendDir := "./frontend"
