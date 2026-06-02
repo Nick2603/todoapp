@@ -2,7 +2,6 @@ package transport
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"strconv"
 
@@ -33,8 +32,7 @@ type patchUserRequest struct {
 
 func (h *UserHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 	var req model.CreateUserRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		transport.WriteError(w, http.StatusBadRequest, "invalid request body")
+	if !transport.ReadJSON(w, r, &req) {
 		return
 	}
 
@@ -87,8 +85,7 @@ func (h *UserHandler) PatchUser(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 
 	var req patchUserRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		transport.WriteError(w, http.StatusBadRequest, "invalid request body")
+	if !transport.ReadJSON(w, r, &req) {
 		return
 	}
 

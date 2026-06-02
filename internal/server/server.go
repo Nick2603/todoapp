@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	_ "net/http/pprof" // registers /debug/pprof/* handlers on http.DefaultServeMux
 	"os"
 	"os/signal"
 	"syscall"
@@ -72,6 +73,10 @@ func NewServer(pool *pgxpool.Pool, addr string, logger *slog.Logger) *Server {
 	// Statistics
 	mux.HandleFunc("GET /api/v1/statistics", statsHandler.GetStatistics)
 
+	// Profiling (pprof) — forward the entire /debug/pprof/ subtree to DefaultServeMux
+	// where net/http/pprof registered its handlers via its init().
+	mux.Handle("/debug/pprof/", http.DefaultServeMux)
+
 	// Serve frontend static files
 	frontendDir := "./frontend"
 	if _, err := os.Stat(frontendDir); err == nil {
@@ -79,10 +84,17 @@ func NewServer(pool *pgxpool.Pool, addr string, logger *slog.Logger) *Server {
 	}
 
 	// --- Middleware chain ---
+	// ConcurrencyLimit returns both a middleware and the shared atomic counter.
+	// The counter is passed to Logging so each log line records how many requests
+	// were in-flight at the moment the response was sent.
+	concLimit, activeCounter := middleware.ConcurrencyLimit(200)
+
 	chain := middleware.Chain(
 		middleware.Recover(logger),
+		concLimit,
 		middleware.RequestID(),
-		middleware.Logging(logger),
+		middleware.Logging(logger, activeCounter),
+		middleware.MaxBodySize(1<<20), // 1 MiB body limit
 	)
 
 	// --- CORS ---
